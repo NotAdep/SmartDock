@@ -20,6 +20,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/SmartDock" "$APP/Contents/MacOS/SmartDock"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 if [[ "${STRIP:-}" == "1" ]]; then strip -S -x "$APP/Contents/MacOS/SmartDock"; fi
 
 # A stable signing identity keeps the Accessibility grant across rebuilds;

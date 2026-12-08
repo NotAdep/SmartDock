@@ -5,6 +5,22 @@ import UniformTypeIdentifiers
 
 // MARK: - Model
 
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case system = "system"
+    case chinese = "zh-Hans"
+    case english = "en"
+
+    var id: String { rawValue }
+
+    var appleLanguages: [String]? {
+        switch self {
+        case .system: return nil
+        case .chinese: return ["zh-Hans"]
+        case .english: return ["en"]
+        }
+    }
+}
+
 final class SettingsModel: ObservableObject {
     struct App: Identifiable, Hashable {
         let id: String  // bundle identifier
@@ -40,6 +56,9 @@ final class SettingsModel: ObservableObject {
     @Published var checksForUpdates = true {
         didSet { if !syncing { updater.checksAutomatically = checksForUpdates } }
     }
+    @Published var language: AppLanguage = .system {
+        didSet { if !syncing { applyLanguage() } }
+    }
     @Published var opensAtLogin = false {
         didSet { if !syncing { setLoginItem(opensAtLogin) } }
     }
@@ -65,6 +84,8 @@ final class SettingsModel: ObservableObject {
         maxExternalHeight = controller.maxExternalHeight
         opensAtLogin = SMAppService.mainApp.status == .enabled
         checksForUpdates = updater.checksAutomatically
+        language = UserDefaults.standard.string(forKey: "languageOverride")
+            .flatMap(AppLanguage.init(rawValue:)) ?? .system
         syncing = false
         excludedApps = controller.excludedBundleIDs.map(Self.app(for:))
         refreshDisplays()
@@ -82,8 +103,8 @@ final class SettingsModel: ObservableObject {
 
     func addApps() {
         let panel = NSOpenPanel()
-        panel.title = "Choose apps that keep the Dock visible"
-        panel.prompt = "Exclude"
+        panel.title = NSLocalizedString("Choose apps that keep the Dock visible", comment: "")
+        panel.prompt = NSLocalizedString("Exclude", comment: "")
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -113,6 +134,30 @@ final class SettingsModel: ObservableObject {
             opensAtLogin = SMAppService.mainApp.status == .enabled
             syncing = false
         }
+    }
+
+    private func applyLanguage() {
+        let defaults = UserDefaults.standard
+        defaults.set(language.rawValue, forKey: "languageOverride")
+        if let languages = language.appleLanguages {
+            defaults.set(languages, forKey: "AppleLanguages")
+        } else {
+            defaults.removeObject(forKey: "AppleLanguages")
+        }
+
+        let alert = NSAlert()
+        alert.messageText = NSLocalizedString("Language changed", comment: "")
+        alert.informativeText = NSLocalizedString("Restart SmartDock to apply the language change?", comment: "")
+        alert.addButton(withTitle: NSLocalizedString("Restart", comment: ""))
+        alert.addButton(withTitle: NSLocalizedString("Later", comment: ""))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        let relaunch = Process()
+        relaunch.launchPath = "/bin/sh"
+        relaunch.arguments = ["-c", "sleep 1; /usr/bin/open -n \"$1\"", "sh", Bundle.main.bundlePath]
+        try? relaunch.run()
+        NSApp.terminate(nil)
     }
 
     private static func app(for bundleID: String) -> App {
@@ -145,6 +190,11 @@ struct SettingsView: View {
                     .disabled(!model.isEnabled)
                 Toggle("Open at login", isOn: $model.opensAtLogin)
                 Toggle("Check for updates automatically", isOn: $model.checksForUpdates)
+                Picker("Language", selection: $model.language) {
+                    Text("Follow System").tag(AppLanguage.system)
+                    Text("简体中文").tag(AppLanguage.chinese)
+                    Text("English").tag(AppLanguage.english)
+                }
             } footer: {
                 Text("The Dock hides while the focused window is filled or tiled, and comes back as soon as it isn't. Update checks only read the latest release on GitHub. You're on version \(UpdateChecker.currentVersion).")
                     .settingsFooter()
@@ -248,7 +298,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let hosting = NSHostingController(rootView: SettingsView(model: model))
         hosting.sizingOptions = [.preferredContentSize]
         let window = NSWindow(contentViewController: hosting)
-        window.title = "SmartDock Settings"
+        window.title = NSLocalizedString("SmartDock Settings", comment: "")
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         super.init(window: window)

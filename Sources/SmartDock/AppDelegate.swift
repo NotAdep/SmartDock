@@ -90,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         image?.isTemplate = true
         statusItem.button?.image = image
         statusItem.button?.appearsDisabled = dimmed
-        statusItem.button?.toolTip = "SmartDock: \(statusText)"
+        statusItem.button?.toolTip = String(format: NSLocalizedString("SmartDock: %@", comment: ""), statusText)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -102,41 +102,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         if let update = updater.available {
-            menu.addItem(item("Download SmartDock \(update.version)…", #selector(downloadUpdate)))
+            let title = String(format: NSLocalizedString("Download SmartDock %@…", comment: ""), update.version)
+            menu.addItem(item(title, #selector(downloadUpdate)))
             menu.addItem(.separator())
         }
 
         if controller.status == .needsPermission {
-            menu.addItem(item("Grant Accessibility Access…", #selector(openAccessibilitySettings)))
+            menu.addItem(item(NSLocalizedString("Grant Accessibility Access…", comment: ""), #selector(openAccessibilitySettings)))
             menu.addItem(.separator())
         }
 
-        let enabled = item("Hide Dock for Filled Windows", #selector(toggleEnabled))
+        let enabled = item(NSLocalizedString("Hide Dock for Filled Windows", comment: ""), #selector(toggleEnabled))
         enabled.state = controller.isEnabled ? .on : .off
         menu.addItem(enabled)
 
-        let tiles = item("Include Halves & Quarters", #selector(toggleTiles))
+        let tiles = item(NSLocalizedString("Include Halves & Quarters", comment: ""), #selector(toggleTiles))
         tiles.state = controller.includesTiles ? .on : .off
         tiles.isEnabled = controller.isEnabled
         tiles.indentationLevel = 1
         menu.addItem(tiles)
 
         menu.addItem(.separator())
-        menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
-        menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+        menu.addItem(item(NSLocalizedString("Check for Updates…", comment: ""), #selector(checkForUpdates)))
+        menu.addItem(item(NSLocalizedString("Settings…", comment: ""), #selector(openSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(item("Quit SmartDock", #selector(quit), key: "q"))
+        menu.addItem(item(NSLocalizedString("Quit SmartDock", comment: ""), #selector(quit), key: "q"))
     }
 
     private var statusText: String {
         switch controller.status {
-        case .needsPermission: return "Needs Accessibility access"
-        case .disabled: return "Paused"
-        case .userAutoHide: return "Dock auto-hide is already on"
-        case .ineligibleDisplay(let size): return "Inactive on this display (\(size))"
-        case .watching: return "Watching for filled windows"
-        case .hiding(let app): return "Dock hidden for \(app)"
-        case .excluded(let app): return "Dock kept for \(app)"
+        case .needsPermission: return NSLocalizedString("Needs Accessibility access", comment: "")
+        case .disabled: return NSLocalizedString("Paused", comment: "")
+        case .userAutoHide: return NSLocalizedString("Dock auto-hide is already on", comment: "")
+        case .ineligibleDisplay(let size):
+            return String(format: NSLocalizedString("Inactive on this display (%@)", comment: ""), size)
+        case .watching: return NSLocalizedString("Watching for filled windows", comment: "")
+        case .hiding(let app):
+            return String(format: NSLocalizedString("Dock hidden for %@", comment: ""), app)
+        case .excluded(let app):
+            return String(format: NSLocalizedString("Dock kept for %@", comment: ""), app)
         }
     }
 
@@ -172,15 +176,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let alert = NSAlert()
             switch result {
             case .success(let update?):
-                alert.messageText = "SmartDock \(update.version) is available"
-                alert.informativeText = "You have \(UpdateChecker.currentVersion). Download the new version and drag it into Applications to replace this one."
-                alert.addButton(withTitle: "Download")
-                alert.addButton(withTitle: "Later")
+                alert.messageText = String(format: NSLocalizedString("SmartDock %@ is available", comment: ""), update.version)
+                alert.informativeText = String(format: NSLocalizedString("You have %@. Download the new version and drag it into Applications to replace this one.", comment: ""), UpdateChecker.currentVersion)
+                alert.addButton(withTitle: NSLocalizedString("Download", comment: ""))
+                alert.addButton(withTitle: NSLocalizedString("Later", comment: ""))
             case .success(nil):
-                alert.messageText = "You're up to date"
-                alert.informativeText = "SmartDock \(UpdateChecker.currentVersion) is the latest version."
+                alert.messageText = NSLocalizedString("You're up to date", comment: "")
+                alert.informativeText = String(format: NSLocalizedString("SmartDock %@ is the latest version.", comment: ""), UpdateChecker.currentVersion)
             case .failure(let error):
-                alert.messageText = "Couldn't check for updates"
+                alert.messageText = NSLocalizedString("Couldn't check for updates", comment: "")
                 alert.informativeText = error.localizedDescription
                 alert.alertStyle = .warning
             }
